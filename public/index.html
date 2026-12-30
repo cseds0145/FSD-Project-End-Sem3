@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Anti To-Do List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/build/three.module.js",
+      "three/addons/": "/vendor/three/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
+  <header class="wrap masthead">
+    <div>
+      <h1>Anti To-Do</h1>
+      <p class="tag">Tasks, anti-habits, timeline &amp; 3D gravity &mdash; FSD final project</p>
+    </div>
+    <div class="masthead-r">
+      <span class="api-state" id="apiState"><i></i><span>Checking API</span></span>
+      <span id="userLabel" class="muted-inline" hidden></span>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+        </svg>
+        <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <span id="themeTxt">Dark</span>
+      </button>
+      <a class="link" href="/api-docs" target="_blank" rel="noopener">API Docs</a>
+      <button class="link" id="consoleBtn" type="button" aria-pressed="false">API console</button>
+      <button class="link" id="authAction" type="button">Log out</button>
+    </div>
+  </header>
+
+  <nav class="wrap nav-views" id="mainNav" aria-label="Main sections">
+    <button type="button" class="nav-btn active" data-view="tasks">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Tasks</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="habits">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Avoid habits</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="timeline">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>Timeline</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <i class="nav-indicator" id="navIndicator" aria-hidden="true"></i>
+  </nav>
+
+  <main class="wrap">
+    <!-- ==================== TASKS VIEW ==================== -->
+    <section id="view-tasks" class="view-section">
+      <section class="figures" aria-label="Task summary">
+        <button class="fig" data-go="" type="button"><b id="sTotal">0</b><span>Total</span></button>
+        <button class="fig" data-go="pending" type="button"><b id="sPending">0</b><span>Pending</span></button>
+        <button class="fig" data-go="in-progress" type="button"><b id="sProgress">0</b><span>In progress</span></button>
+        <button class="fig" data-go="completed" type="button"><b id="sDone">0</b><span>Completed</span></button>
+        <div class="fig meter"><b id="pct">0%</b><span>Done</span><div class="line"><i id="bar"></i></div></div>
+      </section>
+
+      <div id="urgentStrips" class="urgent-strips" hidden>
+        <div id="overdueBox" class="urgent-box" hidden>
+          <strong>Overdue</strong>
+          <ul id="overdueList" class="urgent-list"></ul>
+        </div>
+        <div id="dueTodayBox" class="urgent-box" hidden>
+          <strong>Due today</strong>
+          <ul id="dueTodayList" class="urgent-list"></ul>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="panel composer-panel" aria-labelledby="addH">
+          <div class="panel-head">
+            <h2 id="addH">New task</h2>
+            <kbd class="keycap" title="Shortcut: N">N</kbd>
+          </div>
+          <form id="taskForm" novalidate>
+            <label>Title
+              <input id="title" name="title" type="text" placeholder="e.g. Skip the gym" maxlength="100" autocomplete="off" />
+              <span class="hint"><em id="titleHint"></em><em id="titleCount">0/100</em></span>
+            </label>
+            <label>Description
+              <textarea id="description" name="description" rows="2" maxlength="500" placeholder="Optional"></textarea>
+              <span class="hint"><em></em><em id="descCount">0/500</em></span>
+            </label>
+            <div class="row2">
+              <label>Type
+                <select id="type" name="type">
+                  <option value="todo">To-Do</option>
+                  <option value="avoid">Avoid habit</option>
+                </select>
+              </label>
+              <label>Priority
+                <select id="priority" name="priority">
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+            </div>
+            <div class="row2">
+              <label>Status
+                <select id="status" name="status">
+                  <option value="pending">Pending</option>
+                  <option value="in-progress">In progress</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </label>
+              <label>Category
+                <input id="category" name="category" type="text" placeholder="General" maxlength="40" autocomplete="off" />
+              </label>
+            </div>
+            <div class="row2">
+              <label>Tags (comma-separated)
+                <input id="tags" name="tags" type="text" placeholder="study, focus" autocomplete="off" />
+              </label>
+              <label>Due date
+                <input id="dueDate" name="dueDate" type="date" />
+              </label>
+            </div>
+            <div class="quick" id="quick">
+              <button type="button" data-days="0">Today</button>
+              <button type="button" data-days="1">Tomorrow</button>
+              <button type="button" data-days="7">Next week</button>
+            </div>
+            <div id="formError" class="error" role="alert" hidden></div>
+            <button type="submit" class="btn primary" id="addBtn">Add task</button>
+          </form>
+        </section>
+
+        <section aria-labelledby="listH">
+          <div class="list-head">
+            <h2 id="listH">Tasks</h2>
+            <div class="tabs" id="tabs" role="tablist">
+              <button class="tab active" data-status="" role="tab">All <b id="cAll">0</b></button>
+              <button class="tab" data-status="pending" role="tab">Pending <b id="cPending">0</b></button>
+              <button class="tab" data-status="in-progress" role="tab">In progress <b id="cProgress">0</b></button>
+              <button class="tab" data-status="completed" role="tab">Completed <b id="cDone">0</b></button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-wrap">
+              <input id="search" type="search" placeholder="Search tasks..." aria-label="Search tasks" autocomplete="off" />
+              <kbd class="keycap search-kbd" title="Shortcut: /">/</kbd>
+            </div>
+            <select id="priorityFilter" aria-label="Filter by priority">
+              <option value="">All priorities</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <input id="categoryFilter" type="text" placeholder="Category" aria-label="Filter by category" class="cat-filter" />
+            <select id="sort" aria-label="Sort tasks">
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="due">Due soonest</option>
+              <option value="priority">Priority</option>
+              <option value="title">Title A–Z</option>
+            </select>
+            <div class="seg" role="group" aria-label="View">
+              <button type="button" id="vList" class="on" aria-pressed="true">List</button>
+              <button type="button" id="vGrid" aria-pressed="false">Grid</button>
+              <button type="button" id="vBoard" aria-pressed="false">Board</button>
+              <button type="button" id="v3d" aria-pressed="false">3D</button>
+            </div>
+          </div>
+          <p class="endpoint" id="listEndpoint">GET /api/tasks</p>
+
+          <div id="bulkBar" class="bulk-bar" hidden>
+            <span id="bulkCount">0 selected</span>
+            <button type="button" class="btn" id="bulkComplete">Complete</button>
+            <select id="bulkPriority" aria-label="Bulk set priority">
+              <option value="">Set priority...</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <button type="button" class="btn danger" id="bulkDelete">Delete</button>
+            <button type="button" class="btn" id="bulkClear">Clear</button>
+          </div>
+
+          <div id="listError" class="error" role="alert" hidden></div>
+
+          <div id="sceneWrap" class="scene-wrap" hidden>
+            <div class="scene-bar">
+              <div class="scene-legend">
+                <span><i class="dot-coral"></i> Overdue</span>
+                <span><i class="dot-ink"></i> In progress</span>
+                <span><i class="dot-white"></i> Completed (Floating)</span>
+                <span><i class="dot-tower"></i> Avoid streak tower</span>
+              </div>
+              <div class="scene-controls">
+                <button type="button" class="btn" id="sceneReset">Reset camera</button>
+                <button type="button" class="btn" id="sceneOverdue">Focus overdue</button>
+              </div>
+            </div>
+            <div id="scene3d" class="scene-canvas"></div>
+            <div id="sceneTooltip" class="scene-tooltip" hidden></div>
+            <p class="scene-hint">Drag to orbit · Scroll to zoom · Click to inspect · Double-click to complete &amp; float</p>
+          </div>
+
+          <div id="kanbanBoard" class="kanban" hidden>
+            <div class="kanban-col" data-status="pending">
+              <div class="kanban-head"><span>Pending</span><b id="kPending">0</b></div>
+              <div class="kanban-list" id="col-pending"></div>
+            </div>
+            <div class="kanban-col" data-status="in-progress">
+              <div class="kanban-head"><span>In progress</span><b id="kProgress">0</b></div>
+              <div class="kanban-list" id="col-in-progress"></div>
+            </div>
+            <div class="kanban-col" data-status="completed">
+              <div class="kanban-head"><span>Completed</span><b id="kDone">0</b></div>
+              <div class="kanban-list" id="col-completed"></div>
+            </div>
+          </div>
+
+          <ul id="taskList" class="tasks"></ul>
+          <div id="empty" class="empty-state" hidden>
+            <svg viewBox="0 0 80 60" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="12" y="10" width="56" height="40" rx="5"/>
+              <line x1="22" y1="22" x2="58" y2="22"/>
+              <line x1="22" y1="31" x2="48" y2="31"/>
+              <circle cx="56" cy="39" r="5" stroke="#FF634A"/>
+            </svg>
+            <p id="emptyMsg">No tasks yet.</p>
+            <button type="button" class="btn primary" id="emptyCta">Add your first task</button>
+          </div>
+
+          <div id="pager" class="pager" hidden>
+            <button type="button" class="btn" id="prevPage">Prev</button>
+            <span id="pageInfo">Page 1 of 1</span>
+            <button type="button" class="btn" id="nextPage">Next</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== AVOID HABITS VIEW ==================== -->
+    <section id="view-habits" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Avoid habits</h2>
+          <p class="muted-sub">Daily anti-to-do check-ins. Resist to build your streak; slipping or missing a day resets it.</p>
+        </div>
+      </div>
+      <div id="habitsGrid" class="habits-grid"></div>
+      <div id="habitsEmpty" class="empty-state" hidden>
+        <svg viewBox="0 0 80 60" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M40 10l20 8v13c0 12-9 20-20 23-11-3-20-11-20-23V18l20-8z"/>
+          <path d="M32 30l6 6 11-12" stroke="#FF634A"/>
+        </svg>
+        <p>No avoid habits yet. Create a task with Type = Avoid habit.</p>
+      </div>
+    </section>
+
+    <!-- ==================== TIMELINE VIEW ==================== -->
+    <section id="view-timeline" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Done timeline</h2>
+          <p id="weeklySummary" class="muted-sub">You completed 0 things this week.</p>
+        </div>
+      </div>
+      <div id="timelineList" class="timeline-list"></div>
+      <div id="timelineEmpty" class="empty-state" hidden>
+        <svg viewBox="0 0 80 60" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="40" cy="30" r="19"/>
+          <polyline points="40 19 40 30 48 35" stroke="#FF634A"/>
+        </svg>
+        <p>No completed tasks yet. Mark a task complete to see it float here.</p>
+      </div>
+    </section>
+
+    <!-- ==================== DASHBOARD VIEW ==================== -->
+    <section id="view-dashboard" class="view-section" hidden>
+      <div class="section-head">
+        <div>
+          <h2>Dashboard</h2>
+          <p class="muted-sub">Live stats from GET /api/stats</p>
+        </div>
+        <div class="export-actions">
+          <button type="button" class="btn" id="exportCsv">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export CSV</span>
+          </button>
+          <button type="button" class="btn" id="exportJson">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export JSON</span>
+          </button>
+        </div>
+      </div>
+      <div class="figures dash-kpi">
+        <div class="fig meter"><b id="dTotal">0</b><span>Total tasks</span></div>
+        <div class="fig meter"><b id="dRate">0%</b><span>Completion rate</span></div>
+        <div class="fig meter"><b id="dOverdue">0</b><span>Overdue</span></div>
+        <div class="fig meter"><b id="dStreak">0</b><span>Best streak (days)</span></div>
+        <div class="fig meter"><b id="dCompleted">0</b><span>Completed</span></div>
+      </div>
+      <div class="charts-grid">
+        <div class="panel"><h3>Tasks by status</h3><canvas id="chartStatus"></canvas></div>
+        <div class="panel"><h3>Completed per day (last 14 days)</h3><canvas id="chartDaily"></canvas></div>
+        <div class="panel"><h3>Tasks by category</h3><canvas id="chartCategory"></canvas></div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="console" id="console" hidden aria-label="API console">
+    <div class="console-head">
+      <b>API console</b><span>last request</span>
+      <button type="button" id="consoleClose" aria-label="Close console">Close</button>
+    </div>
+    <div class="console-line"><span class="m" id="cMethod">—</span><code id="cUrl">Nothing yet</code><span class="s" id="cStatus"></span></div>
+    <pre id="cBody"></pre>
+  </aside>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <button type="button" id="scrollTopBtn" class="scroll-top" aria-label="Scroll to top" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+    <span>Top</span>
+  </button>
+
+  <dialog id="detail">
+    <div class="dlg">
+      <div class="dlg-top"><h3 id="dTitle"></h3><span class="badge" id="dBadge"></span></div>
+      <p class="muted" id="dEndpoint"></p>
+      <dl id="dBody"></dl>
+      <div class="subtasks-box">
+        <h4>Subtasks</h4>
+        <ul id="dSubtasks" class="subtask-list"></ul>
+        <form id="subtaskForm" class="subtask-add">
+          <input id="subtaskInput" type="text" placeholder="Add subtask..." maxlength="200" />
+          <button type="submit" class="btn">Add</button>
+        </form>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="copyId">Copy ID</button>
+        <button type="button" class="btn" id="copyJson">Copy JSON</button>
+        <button type="button" class="btn primary" id="dClose">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="editDialog" aria-labelledby="editH">
+    <form class="dlg" id="editForm" novalidate>
+      <div class="dlg-top"><h3 id="editH">Edit task</h3></div>
+      <p class="muted" id="editEndpoint"></p>
+      <div id="editError" class="error" role="alert" hidden></div>
+      <label>Title
+        <input id="editTitle" name="title" type="text" maxlength="100" autocomplete="off" />
+      </label>
+      <label>Description
+        <textarea id="editDesc" name="description" rows="3" maxlength="500"></textarea>
+      </label>
+      <div class="row2">
+        <label>Priority
+          <select id="editPriority" name="priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label>Category
+          <input id="editCategory" name="category" type="text" maxlength="40" />
+        </label>
+      </div>
+      <div class="row2">
+        <label>Status
+          <select id="editStatus" name="status">
+            <option value="pending">Pending</option>
+            <option value="in-progress">In progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </label>
+        <label>Due date
+          <input id="editDue" name="dueDate" type="date" />
+        </label>
+      </div>
+      <label>Tags (comma-separated)
+        <input id="editTags" name="tags" type="text" />
+      </label>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="editCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="editSave">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="deleteDialog" aria-labelledby="deleteH">
+    <div class="dlg">
+      <div class="dlg-top"><h3 id="deleteH">Delete task</h3></div>
+      <p class="muted" id="deleteEndpoint"></p>
+      <p id="deleteMsg" class="dlg-msg"></p>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="deleteCancel">Cancel</button>
+        <button type="button" class="btn danger" id="deleteConfirm">Delete</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/vendor/chartjs/chart.umd.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

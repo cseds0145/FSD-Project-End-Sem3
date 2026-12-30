@@ -1,0 +1,124 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Anti To-Do List API",
+    "version": "1.0.0",
+    "description": "RESTful API for tasks, anti-habits (avoid streaks), timeline, stats, export, and admin management."
+  },
+  "servers": [{ "url": "http://localhost:5000" }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    }
+  },
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/": {
+      "get": { "summary": "API health check", "security": [], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register a new user",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["username", "email", "password"], "properties": { "username": { "type": "string" }, "email": { "type": "string" }, "password": { "type": "string" } } } } }
+        },
+        "responses": { "201": { "description": "Created" }, "400": { "description": "Validation error" }, "409": { "description": "Duplicate email" } }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login and get JWT token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "example": "demo@example.com" }, "password": { "type": "string", "example": "Demo@1234" } } } } }
+        },
+        "responses": { "200": { "description": "Logged in" }, "401": { "description": "Invalid credentials" } }
+      }
+    },
+    "/api/auth/me": {
+      "get": { "summary": "Current user profile", "responses": { "200": { "description": "OK" }, "401": { "description": "Unauthorized" } } }
+    },
+    "/api/tasks": {
+      "get": {
+        "summary": "List tasks with filters, search, sort, pagination",
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "in-progress", "completed"] } },
+          { "name": "priority", "in": "query", "schema": { "type": "string", "enum": ["low", "medium", "high"] } },
+          { "name": "type", "in": "query", "schema": { "type": "string", "enum": ["todo", "avoid"] } },
+          { "name": "category", "in": "query", "schema": { "type": "string" } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["newest", "oldest", "due", "priority", "title"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Task list" } }
+      },
+      "post": {
+        "summary": "Create a task",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" }, "description": { "type": "string" }, "type": { "type": "string", "enum": ["todo", "avoid"] }, "priority": { "type": "string", "enum": ["low", "medium", "high"] }, "category": { "type": "string" }, "tags": { "type": "array", "items": { "type": "string" } }, "dueDate": { "type": "string", "format": "date" } } } } }
+        },
+        "responses": { "201": { "description": "Created" }, "400": { "description": "Validation failed" } }
+      }
+    },
+    "/api/tasks/bulk": {
+      "patch": {
+        "summary": "Bulk complete, soft-delete, or change priority",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "ids": { "type": "array", "items": { "type": "string" } }, "action": { "type": "string", "enum": ["complete", "delete", "priority"] }, "value": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "Updated count" } }
+      }
+    },
+    "/api/tasks/{id}": {
+      "get": { "summary": "Get task by ID", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "OK" }, "404": { "description": "Not found" } } },
+      "put": { "summary": "Replace task", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } },
+      "patch": { "summary": "Partial update task", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "summary": "Soft delete task", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Soft deleted" } } }
+    },
+    "/api/tasks/{id}/status": {
+      "patch": {
+        "summary": "Transition task status",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "enum": ["pending", "in-progress", "completed"] } } } } } },
+        "responses": { "200": { "description": "Status updated" }, "400": { "description": "Invalid transition" } }
+      }
+    },
+    "/api/tasks/{id}/restore": {
+      "post": { "summary": "Restore soft-deleted task", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Restored" } } }
+    },
+    "/api/tasks/{id}/checkin": {
+      "post": {
+        "summary": "Daily check-in for avoid habits",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "result": { "type": "string", "enum": ["resisted", "slipped"] } } } } } },
+        "responses": { "200": { "description": "Streak updated" } }
+      }
+    },
+    "/api/tasks/{id}/subtasks": {
+      "patch": {
+        "summary": "Add, toggle, or remove subtasks",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Subtasks updated" } }
+      }
+    },
+    "/api/stats": {
+      "get": { "summary": "Get completion and streak statistics", "responses": { "200": { "description": "Stats" } } }
+    },
+    "/api/export": {
+      "get": {
+        "summary": "Export user tasks as CSV or JSON",
+        "parameters": [{ "name": "format", "in": "query", "schema": { "type": "string", "enum": ["csv", "json"] } }],
+        "responses": { "200": { "description": "File download" } }
+      }
+    },
+    "/api/admin/users": {
+      "get": { "summary": "Admin: list all users", "responses": { "200": { "description": "Users" }, "403": { "description": "Forbidden" } } }
+    },
+    "/api/admin/tasks": {
+      "get": { "summary": "Admin: list all tasks", "responses": { "200": { "description": "Tasks" }, "403": { "description": "Forbidden" } } }
+    }
+  }
+}
